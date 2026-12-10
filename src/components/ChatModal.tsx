@@ -1,9 +1,20 @@
 import { useState, useEffect, useRef } from 'react';
 import type { User } from '@supabase/supabase-js';
-import { supabase } from '../lib/supabase'; // <--- ЗАМЕНИ ЭТУ СТРОКУ НИЖЕ
+import { createClient } from '@supabase/supabase-js';
 import type { Listing, Message } from '../types';
 
-export default function ChatModal({ listing, user, messages, onUpsert, onClose }: {
+const supabase = createClient(
+  import.meta.env.VITE_SUPABASE_URL as string,
+  import.meta.env.VITE_SUPABASE_ANON_KEY as string
+);
+
+export default function ChatModal({
+  listing,
+  user,
+  messages,
+  onUpsert,
+  onClose,
+}: {
   listing: Listing;
   user: User;
   messages: Message[];
