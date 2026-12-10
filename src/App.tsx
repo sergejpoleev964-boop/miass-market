@@ -6,7 +6,6 @@ import ChatModal from './components/ChatModal';
 import ListingCard from './components/ListingCard';
 import ListingForm from './components/ListingForm';
 import SupportModal from './components/SupportModal';
-import { CATS } from './lib/categories';
 import { AD_EVERY, SUPPORT_EMAIL } from './lib/config';
 import { isConfigured, supabase } from './lib/supabase';
 import { btnCls } from './lib/ui';
@@ -373,3 +372,15 @@ export default function App() {
     </>
   );
 }
+const CATS = {
+  'Недвижимость': { emoji: '🏠', subs: ['Квартиры', 'Дома', 'Комнаты', 'Гаражи', 'Участки'] },
+  'Транспорт': { emoji: '🚗', subs: ['Автомобили', 'Мотоциклы', 'Велосипеды', 'Запчасти'] },
+  'Электроника': { emoji: '📱', subs: ['Телефоны', 'Ноутбуки', 'ТВ и аудио', 'Игры и приставки'] },
+  'Бытовая техника': { emoji: '🧺', subs: ['Холодильники', 'Стиральные машины', 'Плиты', 'Пылесосы', 'Климат'] },
+  'Дом и сад': { emoji: '🛋️', subs: ['Мебель', 'Инструменты', 'Растения', 'Декор'] },
+  'Одежда': { emoji: '👕', subs: ['Мужское', 'Женское', 'Детское', 'Обувь', 'Аксессуары'] },
+  'Работа': { emoji: '💼', subs: ['Вакансии', 'Резюме', 'Подработка'] },
+  'Услуги': { emoji: '🛠️', subs: ['Ремонт', 'Красота', 'Обучение', 'Грузоперевозки'] },
+  'Животные': { emoji: '🐾', subs: ['Кошки', 'Собаки', 'Птицы', 'Аквариум'] },
+  'Прочее': { emoji: '📦', subs: ['Разное'] }
+};
