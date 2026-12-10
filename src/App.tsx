@@ -1,16 +1,42 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import type { User } from '@supabase/supabase-js';
+import { createClient } from '@supabase/supabase-js';
 import AdSlot from './components/AdSlot';
 import AuthModal from './components/AuthModal';
 import ChatModal from './components/ChatModal';
 import ListingCard from './components/ListingCard';
 import ListingForm from './components/ListingForm';
 import SupportModal from './components/SupportModal';
-import { AD_EVERY, SUPPORT_EMAIL } from './lib/config';
-import { isConfigured, supabase } from './lib/supabase';
-import { btnCls } from './lib/ui';
 import type { Listing, Message } from './types';
 
+// ВСТРОЕННЫЕ ДАННЫЕ ИЗ ПАПКИ LIB
+const CATS = {
+  'Недвижимость': { emoji: '🏠', subs: ['Квартиры', 'Дома', 'Комнаты', 'Гаражи', 'Участки'] },
+  'Транспорт': { emoji: '🚗', subs: ['Автомобили', 'Мотоциклы', 'Велосипеды', 'Запчасти'] },
+  'Электроника': { emoji: '📱', subs: ['Телефоны', 'Ноутбуки', 'ТВ и аудио', 'Игры и приставки'] },
+  'Бытовая техника': { emoji: '🧺', subs: ['Холодильники', 'Стиральные машины', 'Плиты', 'Пылесосы', 'Климат'] },
+  'Дом и сад': { emoji: '🛋️', subs: ['Мебель', 'Инструменты', 'Растения', 'Декор'] },
+  'Одежда': { emoji: '👕', subs: ['Мужское', 'Женское', 'Детское', 'Обувь', 'Аксессуары'] },
+  'Работа': { emoji: '💼', subs: ['Вакансии', 'Резюме', 'Подработка'] },
+  'Услуги': { emoji: '🛠️', subs: ['Ремонт', 'Красота', 'Обучение', 'Грузоперевозки'] },
+  'Животные': { emoji: '🐾', subs: ['Кошки', 'Собаки', 'Птицы', 'Аквариум'] },
+  'Прочее': { emoji: '📦', subs: ['Разное'] }
+};
+
+const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
+const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
+
+const isConfigured = Boolean(url && key);
+const supabase = createClient(
+  url ?? 'https://placeholder.supabase.co',
+  key ?? 'placeholder-key',
+);
+
+const SUPPORT_EMAIL = 'sergejpoleev964@gmail.com';
+const AD_EVERY = 6;
+const btnCls = 'cursor-pointer rounded-[9px] border-0 bg-brand p-[13px] text-base text-white';
+
+// ОСНОВНОЙ КОМПОНЕНТ
 export default function App() {
   const [user, setUser] = useState<User | null>(null);
   const [listings, setListings] = useState<Listing[]>([]);
@@ -184,7 +210,7 @@ export default function App() {
     setChatListing(null);
   }
 
-  const subs = category !== 'All' ? CATS[category]?.subs ?? [] : [];
+  const subs = category !== 'All' ? CATS[category as keyof typeof CATS]?.subs ?? [] : [];
 
   const catBtn = (active: boolean) =>
     `cursor-pointer rounded-[9px] border p-[13px] text-base ${
@@ -371,55 +397,4 @@ export default function App() {
       )}
     </>
   );
-}
-const CATS = {
-  'Недвижимость': { emoji: '🏠', subs: ['Квартиры', 'Дома', 'Комнаты', 'Гаражи', 'Участки'] },
-  'Транспорт': { emoji: '🚗', subs: ['Автомобили', 'Мотоциклы', 'Велосипеды', 'Запчасти'] },
-  'Электроника': { emoji: '📱', subs: ['Телефоны', 'Ноутбуки', 'ТВ и аудио', 'Игры и приставки'] },
-  'Бытовая техника': { emoji: '🧺', subs: ['Холодильники', 'Стиральные машины', 'Плиты', 'Пылесосы', 'Климат'] },
-  'Дом и сад': { emoji: '🛋️', subs: ['Мебель', 'Инструменты', 'Растения', 'Декор'] },
-  'Одежда': { emoji: '👕', subs: ['Мужское', 'Женское', 'Детское', 'Обувь', 'Аксессуары'] },
-  'Работа': { emoji: '💼', subs: ['Вакансии', 'Резюме', 'Подработка'] },
-  'Услуги': { emoji: '🛠️', subs: ['Ремонт', 'Красота', 'Обучение', 'Грузоперевозки'] },
-  'Животные': { emoji: '🐾', subs: ['Кошки', 'Собаки', 'Птицы', 'Аквариум'] },
-  'Прочее': { emoji: '📦', subs: ['Разное'] }
-};
-import { createClient } from '@supabase/supabase-js';
-
-const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
-const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
-
-export const isConfigured = Boolean(url && key);
-
-export const supabase = createClient(
-  url ?? 'https://placeholder.supabase.co',
-  key ?? 'placeholder-key',
-);
-// Настройки сайта: контакты поддержки и рекламные места
-
-export const SUPPORT_EMAIL = 'sergejpoleev964@gmail.com';
-
-export interface Ad {
-  id: string;
-  title: string;
-  text: string;
-  url: string; // куда ведёт реклама
-  image?: string; // необязательная картинка (ссылка)
-}
-
-// Чтобы добавить рекламу, впишите сюда объекты, например:
-// { id: 'a1', title: 'Автосервис «Мотор»', text: 'Диагностика бесплатно', url: 'https://example.com' }
-// Реклама будет чередоваться в баннере и в ленте объявлений.
-export const ADS: Ad[] = [];
-
-// Пока рекламы нет, показывать место с надписью «Разместить рекламу»
-export const SHOW_AD_PLACEHOLDER = true;
-
-// Как часто вставлять рекламу в ленту (после каждых N объявлений)
-export const AD_EVERY = 6;
-
-export function adMailto(): string {
-  const subject = encodeURIComponent('Реклама на Миасс Маркет');
-  const body = encodeURIComponent('Здравствуйте! Хочу разместить рекламу.\n\nО чём реклама:\nСсылка:\nСрок размещения:');
-  return `mailto:${SUPPORT_EMAIL}?subject=${subject}&body=${body}`;
 }
