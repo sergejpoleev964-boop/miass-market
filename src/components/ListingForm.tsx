@@ -1,109 +1,144 @@
-import { useState, type FormEvent } from 'react';
+import { useState } from 'react';
 import type { User } from '@supabase/supabase-js';
-import { CATS } from '../lib/categories';
-import { supabase } from '../lib/supabase';
-import { btnCls, btnGhostCls, inputCls } from '../lib/ui';
+import { createClient } from '@supabase/supabase-js';
 import type { Listing } from '../types';
-import Modal from './Modal';
 
-interface Props {
+const supabase = createClient(
+  import.meta.env.VITE_SUPABASE_URL as string,
+  import.meta.env.VITE_SUPABASE_ANON_KEY as string
+);
+
+const CATS = {
+  'Недвижимость': ['Квартиры', 'Дома', 'Комнаты', 'Гаражи', 'Участки'],
+  'Транспорт': ['Автомобили', 'Мотоциклы', 'Велосипеды', 'Запчасти'],
+  'Электроника': ['Телефоны', 'Ноутбуки', 'ТВ и аудио', 'Игры и приставки'],
+  'Бытовая техника': ['Холодильники', 'Стиральные машины', 'Плиты', 'Пылесосы', 'Климат'],
+  'Дом и сад': ['Мебель', 'Инструменты', 'Растения', 'Декор'],
+  'Одежда': ['Мужское', 'Женское', 'Детское', 'Обувь', 'Аксессуары'],
+  'Работа': ['Вакансии', 'Резюме', 'Подработка'],
+  'Услуги': ['Ремонт', 'Красота', 'Обучение', 'Грузоперевозки'],
+  'Животные': ['Кошки', 'Собаки', 'Птицы', 'Аквариум'],
+  'Прочее': ['Разное']
+};
+
+export default function ListingForm({
+  user,
+  onClose,
+  onCreated,
+}: {
   user: User;
   onClose: () => void;
-  onCreated: (listing: Listing) => void;
-}
-
-const catNames = Object.keys(CATS);
-
-export default function ListingForm({ user, onClose, onCreated }: Props) {
+  onCreated: (l: Listing) => void;
+}) {
   const [title, setTitle] = useState('');
   const [price, setPrice] = useState('');
   const [city, setCity] = useState('Миасс');
-  const [category, setCategory] = useState(catNames[0]);
-  const [sub, setSub] = useState(CATS[catNames[0]].subs[0]);
-  const [busy, setBusy] = useState(false);
+  const [category, setCategory] = useState('Недвижимость');
+  const [sub, setSub] = useState(CATS['Недвижимость'][0]);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
-  function changeCategory(value: string) {
-    setCategory(value);
-    setSub(CATS[value]?.subs[0] ?? 'Разное');
-  }
+  const handleCategoryChange = (cat: string) => {
+    setCategory(cat);
+    setSub(CATS[cat as keyof typeof CATS][0]);
+  };
 
-  async function submit(e: FormEvent) {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim()) {
-      setError('Укажите название');
-      return;
-    }
-    setBusy(true);
+    setLoading(true);
     setError('');
-    const { data, error: err } = await supabase
+
+    const { data, error: sbError } = await supabase
       .from('listings')
       .insert({
-        user_id: user.id,
-        title: title.trim(),
-        price: price.trim() ? Number(price) : null,
-        city: city.trim() || 'Миасс',
+        title,
+        price: price ? Number(price) : null,
+        city,
         category,
         sub,
+        user_id: user.id,
       })
       .select()
       .single();
-    setBusy(false);
-    if (err) {
-      setError(`Не удалось опубликовать: ${err.message}`);
-      return;
-    }
-    onCreated(data as Listing);
-    onClose();
-  }
 
-  const label = 'mb-1 mt-3 block text-sm text-[#5a6b82]';
+    if (sbError) {
+      setError(sbError.message);
+    } else {
+      onCreated(data as Listing);
+      onClose();
+    }
+    setLoading(false);
+  };
 
   return (
-    <Modal onClose={onClose} className="w-[min(420px,92vw)] p-[22px]">
-      <h3 className="mb-0 mt-0 text-[18.72px] font-bold">Новое объявление</h3>
-      <form onSubmit={submit}>
-        <label className={label}>Что продаёте?</label>
-        <input
-          autoFocus
-          className={`${inputCls} w-full`}
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          placeholder="Например: Горный велосипед"
-        />
-        <label className={label}>Цена, ₽</label>
-        <input
-          className={`${inputCls} w-full`}
-          type="number"
-          min="0"
-          value={price}
-          onChange={(e) => setPrice(e.target.value)}
-          placeholder="8000"
-        />
-        <label className={label}>Город</label>
-        <input className={`${inputCls} w-full`} value={city} onChange={(e) => setCity(e.target.value)} />
-        <label className={label}>Раздел</label>
-        <select className={`${inputCls} w-full bg-white`} value={category} onChange={(e) => changeCategory(e.target.value)}>
-          {catNames.map((n) => (
-            <option key={n}>{n}</option>
-          ))}
-        </select>
-        <label className={label}>Подкатегория</label>
-        <select className={`${inputCls} w-full bg-white`} value={sub} onChange={(e) => setSub(e.target.value)}>
-          {CATS[category].subs.map((s) => (
-            <option key={s}>{s}</option>
-          ))}
-        </select>
-        {error && <p className="mb-0 mt-3 text-sm text-[#c0392b]">{error}</p>}
-        <div className="mt-[18px] flex gap-[10px]">
-          <button type="button" className={`${btnGhostCls} flex-1`} onClick={onClose}>
-            Отмена
-          </button>
-          <button type="submit" className={`${btnCls} flex-1`} disabled={busy}>
-            {busy ? 'Публикуем...' : 'Опубликовать'}
-          </button>
-        </div>
-      </form>
-    </Modal>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+      <div className="w-full max-w-md rounded-[13px] bg-white p-6 shadow-xl">
+        <h2 className="m-0 mb-4 text-xl font-bold text-[#202938]">Новое объявление</h2>
+        <form onSubmit={handleSubmit} className="flex flex-col gap-3">
+          <input
+            type="text"
+            placeholder="Название (например, Диван)"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            required
+            className="rounded-lg border border-[#ddd] p-3 outline-none focus:border-[#1769d2]"
+          />
+          <input
+            type="number"
+            placeholder="Цена в рублях (оставьте пустым для 'Договорная')"
+            value={price}
+            onChange={(e) => setPrice(e.target.value)}
+            className="rounded-lg border border-[#ddd] p-3 outline-none focus:border-[#1769d2]"
+          />
+          <input
+            type="text"
+            placeholder="Город"
+            value={city}
+            onChange={(e) => setCity(e.target.value)}
+            required
+            className="rounded-lg border border-[#ddd] p-3 outline-none focus:border-[#1769d2]"
+          />
+
+          <select
+            value={category}
+            onChange={(e) => handleCategoryChange(e.target.value)}
+            className="rounded-lg border border-[#ddd] p-3 outline-none focus:border-[#1769d2]"
+          >
+            {Object.keys(CATS).map((cat) => (
+              <option key={cat} value={cat}>{cat}</option>
+            ))}
+          </select>
+
+          <select
+            value={sub}
+            onChange={(e) => setSub(e.target.value)}
+            className="rounded-lg border border-[#ddd] p-3 outline-none focus:border-[#1769d2]"
+          >
+            {CATS[category as keyof typeof CATS].map((s) => (
+              <option key={s} value={s}>{s}</option>
+            ))}
+          </select>
+
+          {error && <p className="m-0 text-sm text-[#c0392b]">{error}</p>}
+
+          <div className="mt-2 flex gap-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="flex-1 cursor-pointer rounded-[9px] border-0 bg-[#eef2f7] py-3 text-[#3b4a5f]"
+            >
+              Отмена
+            </button>
+            <button
+              type="submit"
+              disabled={loading}
+              className="flex-1 cursor-pointer rounded-[9px] border-0 bg-[#1769d2] py-3 text-white disabled:opacity-50"
+            >
+              {loading ? 'Публикация...' : 'Опубликовать'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
   );
 }
