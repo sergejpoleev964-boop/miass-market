@@ -6,7 +6,7 @@ import ChatModal from './components/ChatModal';
 import ListingCard from './components/ListingCard';
 import ListingForm from './components/ListingForm';
 import SupportModal from './components/SupportModal';
-import { CATS } from './lib/categories';
+import { CATS } from './categories';
 import { AD_EVERY, SUPPORT_EMAIL } from './lib/config';
 import { isConfigured, supabase } from './lib/supabase';
 import { btnCls } from './lib/ui';
