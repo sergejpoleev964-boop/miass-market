@@ -1,89 +1,81 @@
-import { useState, type FormEvent } from 'react';
-import { supabase } from '../lib/supabase';
-import { btnCls, btnGhostCls, inputCls } from '../lib/ui';
-import Modal from './Modal';
+import { useState } from 'react';
+import { createClient } from '@supabase/supabase-js';
 
-interface Props {
-  onClose: () => void;
-}
+const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string;
+const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string;
+const supabase = createClient(supabaseUrl, supabaseKey);
 
-export default function AuthModal({ onClose }: Props) {
-  const [mode, setMode] = useState<'signin' | 'signup'>('signin');
+export default function AuthModal({ onClose }: { onClose: () => void }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const [info, setInfo] = useState('');
+  const [isLogin, setIsLogin] = useState(true);
+  const [loading, setLoading] = useState(false);
+  const [message, setMessage] = useState('');
 
-  async function submit(e: FormEvent) {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError('');
-    setInfo('');
-    if (!email.trim() || password.length < 6) {
-      setError('Введите email и пароль не короче 6 символов');
-      return;
-    }
-    setBusy(true);
-    if (mode === 'signin') {
-      const { error: err } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
-      setBusy(false);
-      if (err) setError(err.message === 'Invalid login credentials' ? 'Неверный email или пароль' : err.message);
+    setLoading(true);
+    setMessage('');
+
+    if (isLogin) {
+      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      if (error) setMessage(error.message);
       else onClose();
     } else {
-      const { data, error: err } = await supabase.auth.signUp({ email: email.trim(), password });
-      setBusy(false);
-      if (err) setError(err.message);
-      else if (data.session) onClose();
-      else setInfo('Мы отправили письмо для подтверждения. Перейдите по ссылке и затем войдите.');
+      const { error } = await supabase.auth.signUp({ email, password });
+      if (error) setMessage(error.message);
+      else setMessage('Проверьте почту для подтверждения регистрации!');
     }
-  }
+    setLoading(false);
+  };
 
   return (
-    <Modal onClose={onClose} className="w-[min(420px,92vw)] p-[22px]">
-      <h3 className="mb-0 mt-0 text-[18.72px] font-bold">
-        {mode === 'signin' ? 'Вход' : 'Регистрация'}
-      </h3>
-      <form onSubmit={submit}>
-        <label className="mb-1 mt-3 block text-sm text-[#5a6b82]">Email</label>
-        <input
-          type="email"
-          autoComplete="email"
-          className={`${inputCls} w-full`}
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          placeholder="you@example.com"
-        />
-        <label className="mb-1 mt-3 block text-sm text-[#5a6b82]">Пароль</label>
-        <input
-          type="password"
-          autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
-          className={`${inputCls} w-full`}
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          placeholder="Не короче 6 символов"
-        />
-        {error && <p className="mb-0 mt-3 text-sm text-[#c0392b]">{error}</p>}
-        {info && <p className="mb-0 mt-3 text-sm text-[#2a7a3b]">{info}</p>}
-        <div className="mt-[18px] flex gap-[10px]">
-          <button type="button" className={`${btnGhostCls} flex-1`} onClick={onClose}>
-            Отмена
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+      <div className="w-full max-w-sm rounded-[13px] bg-white p-6 shadow-xl">
+        <div className="mb-4 flex items-center justify-between">
+          <h2 className="m-0 text-xl font-bold text-[#202938]">{isLogin ? 'Вход' : 'Регистрация'}</h2>
+          <button type="button" onClick={onClose} className="cursor-pointer border-0 bg-transparent text-xl text-[#8a97a8]">✕</button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="flex flex-col gap-3">
+          <input
+            type="email"
+            placeholder="Email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+            className="rounded-lg border border-[#ddd] p-3 outline-none focus:border-[#1769d2]"
+          />
+          <input
+            type="password"
+            placeholder="Пароль"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            required
+            className="rounded-lg border border-[#ddd] p-3 outline-none focus:border-[#1769d2]"
+          />
+          
+          {message && <p className="m-0 text-sm text-[#c0392b]">{message}</p>}
+
+          <button
+            type="submit"
+            disabled={loading}
+            className="mt-2 w-full cursor-pointer rounded-[9px] border-0 bg-[#1769d2] py-3 text-white hover:bg-[#125bb3] disabled:opacity-50"
+          >
+            {loading ? 'Загрузка...' : isLogin ? 'Войти' : 'Зарегистрироваться'}
           </button>
-          <button type="submit" className={`${btnCls} flex-1`} disabled={busy}>
-            {busy ? '...' : mode === 'signin' ? 'Войти' : 'Зарегистрироваться'}
+        </form>
+
+        <div className="mt-4 text-center">
+          <button
+            type="button"
+            onClick={() => setIsLogin(!isLogin)}
+            className="cursor-pointer border-0 bg-transparent text-sm text-[#1769d2]"
+          >
+            {isLogin ? 'Нет аккаунта? Зарегистрироваться' : 'Уже есть аккаунт? Войти'}
           </button>
         </div>
-      </form>
-      <button
-        type="button"
-        className="mt-4 w-full cursor-pointer border-0 bg-transparent p-0 text-sm text-brand"
-        onClick={() => {
-          setMode(mode === 'signin' ? 'signup' : 'signin');
-          setError('');
-          setInfo('');
-        }}
-      >
-        {mode === 'signin' ? 'Нет аккаунта? Зарегистрироваться' : 'Уже есть аккаунт? Войти'}
-      </button>
-    </Modal>
+      </div>
+    </div>
   );
 }
