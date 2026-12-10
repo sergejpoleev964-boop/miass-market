@@ -137,4 +137,239 @@ export default function App() {
       (x) =>
         (category === 'Все' || x.category === category) &&
         (subcategory === 'Все' || x.sub === subcategory) &&
-        (x.title.toLowerCase().includes(q) || x.city.
+        (x.title.toLowerCase().includes(q) || x.city.toLowerCase().includes(q)),
+    );
+  }, [listings, category, subcategory, query]);
+
+  function applySearch() {
+    setQuery(searchText);
+  }
+
+  function selectCategory(name: string) {
+    setCategory(name);
+    setSubcategory('Все');
+  }
+
+  function resetFilters() {
+    setCategory('Все');
+    setSubcategory('Все');
+    setSearchText('');
+    setQuery('');
+  }
+
+  function openForm() {
+    if (!user) setShowAuth(true);
+    else setShowForm(true);
+  }
+
+  function openChat(listing: Listing) {
+    if (!user) {
+      setShowAuth(true);
+      return;
+    }
+    setChatListing(listing);
+  }
+
+  async function deleteListing(listing: Listing) {
+    if (!window.confirm('Удалить объявление?')) return;
+    const { error } = await supabase.from('listings').delete().eq('id', listing.id);
+    if (error) {
+      window.alert(`Не удалось удалить: ${error.message}`);
+      return;
+    }
+    setListings((prev) => prev.filter((x) => x.id !== listing.id));
+  }
+
+  async function signOut() {
+    await supabase.auth.signOut();
+    setChatListing(null);
+  }
+
+  const subs = category !== 'Все' ? CATS[category]?.subs ?? [] : [];
+
+  const catBtn = (active: boolean) =>
+    `cursor-pointer rounded-[9px] border p-[13px] text-base ${
+      active ? 'border-brand bg-brand text-white' : 'border-[#d5e2f5] bg-white text-brand'
+    }`;
+  const subBtn = (active: boolean) =>
+    `cursor-pointer rounded-[9px] border-0 px-3 py-[9px] text-sm ${
+      active ? 'bg-brand text-white' : 'bg-[#eef2f7] text-[#3b4a5f]'
+    }`;
+
+  return (
+    <>
+      <header className="bg-brand px-[7%] py-[25px] text-white">
+        <div className="flex items-start justify-between gap-3">
+          <h1 className="m-0 text-[30px] font-bold">🏙️ Миасс Маркет</h1>
+          <div className="flex shrink-0 items-start gap-2">
+            <button
+              type="button"
+              className="cursor-pointer rounded-lg border-0 bg-white/20 px-3 py-2 text-sm text-white"
+              onClick={() => setShowSupport(true)}
+            >
+              Поддержка
+            </button>
+            {user ? (
+              <div className="flex flex-col items-end gap-1 text-sm">
+                <span className="max-w-[40vw] truncate opacity-90">{user.email}</span>
+                <button
+                  type="button"
+                  className="cursor-pointer rounded-lg border-0 bg-white/20 px-[10px] py-[6px] text-sm text-white"
+                  onClick={signOut}
+                >
+                  Выйти
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                className="cursor-pointer rounded-lg border-0 bg-white/20 px-3 py-2 text-sm text-white"
+                onClick={() => setShowAuth(true)}
+              >
+                Войти
+              </button>
+            )}
+          </div>
+        </div>
+        <p className="my-4">Покупай, продавай, находи рядом!</p>
+      </header>
+
+      <main className="mx-auto my-[25px] max-w-[1000px] p-[15px]">
+        {!isConfigured && (
+          <p className="mb-5 rounded-[9px] bg-[#fff4d6] p-3 text-sm text-[#7a5b00]">
+            Supabase не настроен: добавьте переменные VITE_SUPABASE_URL и VITE_SUPABASE_ANON_KEY.
+          </p>
+        )}
+
+        <div className="mb-5 flex gap-[10px] max-[500px]:flex-col">
+          <input
+            className="min-w-0 flex-1 rounded-[9px] border border-[#ddd] p-[13px] text-base outline-none focus:border-brand"
+            placeholder="Что вы ищете?"
+            autoComplete="off"
+            value={searchText}
+            onChange={(e) => setSearchText(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') applySearch();
+            }}
+          />
+          <button type="button" className={btnCls} onClick={applySearch}>
+            Найти
+          </button>
+        </div>
+
+        <div className="mb-3 flex flex-wrap gap-2">
+          <button type="button" className={catBtn(category === 'Все')} onClick={() => selectCategory('Все')}>
+            Все
+          </button>
+          {Object.entries(CATS).map(([name, c]) => (
+            <button key={name} type="button" className={catBtn(category === name)} onClick={() => selectCategory(name)}>
+              {c.emoji} {name}
+            </button>
+          ))}
+        </div>
+
+        {subs.length > 0 && (
+          <div className="mb-5 flex flex-wrap gap-2">
+            {['Все', ...subs].map((s) => (
+              <button key={s} type="button" className={subBtn(subcategory === s)} onClick={() => setSubcategory(s)}>
+                {s}
+              </button>
+            ))}
+          </div>
+        )}
+
+        <div className="mb-2 flex flex-wrap items-center gap-[10px]">
+          <button type="button" className={btnCls} onClick={openForm}>
+            ＋ Разместить объявление
+          </button>
+          <button
+            type="button"
+            className="cursor-pointer rounded-[9px] border-0 bg-[#eef2f7] px-3 py-[9px] text-sm text-[#3b4a5f]"
+            onClick={resetFilters}
+          >
+            Сбросить фильтры
+          </button>
+          <span className="text-sm text-[#5a6b82]">
+            Найдено: {filtered.length} из {listings.length}
+          </span>
+        </div>
+
+        <div className="mt-4">
+          <AdSlot index={0} />
+        </div>
+
+        <h2 className="my-[19.92px] text-2xl font-bold">Свежие объявления</h2>
+
+        {loadError && <p className="text-sm text-[#c0392b]">Ошибка загрузки: {loadError}</p>}
+
+        {loading ? (
+          <p className="py-5 text-[#8a97a8]">Загружаем объявления...</p>
+        ) : filtered.length === 0 ? (
+          <p className="py-5 text-[#8a97a8]">
+            {listings.length === 0
+              ? 'Пока нет объявлений. Разместите первое!'
+              : 'По выбранным фильтрам ничего не найдено.'}
+          </p>
+        ) : (
+          <div className="mt-[15px] grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-[15px]">
+            {filtered.map((l, i) => (
+              <Fragment key={l.id}>
+                <ListingCard
+                  listing={l}
+                  isOwn={l.user_id === userId}
+                  unread={unreadByListing[l.id] ?? 0}
+                  onDelete={deleteListing}
+                  onChat={openChat}
+                />
+                {(i + 1) % AD_EVERY === 0 && (
+                  <div className="col-span-full">
+                    <AdSlot index={Math.floor((i + 1) / AD_EVERY)} />
+                  </div>
+                )}
+              </Fragment>
+            ))}
+          </div>
+        )}
+      </main>
+
+      <footer className="p-[25px] text-center text-[#777]">
+        <div>Миасс Маркет © 2026</div>
+        <div className="mt-2 text-sm">
+          <button
+            type="button"
+            className="cursor-pointer border-0 bg-transparent p-0 text-sm text-brand"
+            onClick={() => setShowSupport(true)}
+          >
+            Поддержка
+          </button>
+          {' · '}
+          <a href={`mailto:${SUPPORT_EMAIL}`} className="text-brand">
+            {SUPPORT_EMAIL}
+          </a>
+        </div>
+      </footer>
+
+      {showAuth && <AuthModal onClose={() => setShowAuth(false)} />}
+      {showSupport && <SupportModal user={user} onClose={() => setShowSupport(false)} />}
+      {showForm && user && (
+        <ListingForm
+          user={user}
+          onClose={() => setShowForm(false)}
+          onCreated={(l) => {
+            setListings((prev) => (prev.some((x) => x.id === l.id) ? prev : [l, ...prev]));
+            resetFilters();
+          }}
+        />
+      )}
+      {chatListing && user && (
+        <ChatModal
+          listing={chatListing}
+          user={user}
+          messages={messages}
+          onUpsert={upsertMessages}
+          onClose={() => setChatListing(null)}
+        />
+      )}
+    </>
+  );
+}
