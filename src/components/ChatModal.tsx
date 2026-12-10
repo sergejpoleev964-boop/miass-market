@@ -1,192 +1,93 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import type { User } from '@supabase/supabase-js';
-import { formatPrice, formatTime } from '../lib/format';
-import { supabase } from '../lib/supabase';
-import { btnCls } from '../lib/ui';
+import { supabase } from '../lib/supabase'; // <--- ЗАМЕНИ ЭТУ СТРОКУ НИЖЕ
 import type { Listing, Message } from '../types';
-import Modal from './Modal';
 
-interface Props {
+export default function ChatModal({ listing, user, messages, onUpsert, onClose }: {
   listing: Listing;
   user: User;
   messages: Message[];
-  onUpsert: (rows: Message[]) => void;
+  onUpsert: (msgs: Message[]) => void;
   onClose: () => void;
-}
-
-export default function ChatModal({ listing, user, messages, onUpsert, onClose }: Props) {
-  const isOwner = listing.user_id === user.id;
-  // Покупатель сразу попадает в свой диалог, продавец сначала выбирает собеседника
-  const [buyerId, setBuyerId] = useState<string | null>(isOwner ? null : user.id);
+}) {
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
-  const [error, setError] = useState('');
-  const bodyRef = useRef<HTMLDivElement>(null);
+  const bottomRef = useRef<HTMLDivElement>(null);
 
-  const forListing = useMemo(() => messages.filter((m) => m.listing_id === listing.id), [messages, listing.id]);
-  const thread = useMemo(
-    () => (buyerId ? forListing.filter((m) => m.buyer_id === buyerId) : []),
-    [forListing, buyerId],
-  );
-  const unreadInThread = useMemo(
-    () => thread.filter((m) => m.sender_id !== user.id && !m.read),
-    [thread, user.id],
-  );
-
-  // Список покупателей для продавца
-  const buyers = useMemo(() => {
-    const map = new Map<string, { last: Message; unread: number }>();
-    for (const m of forListing) {
-      const prev = map.get(m.buyer_id);
-      const unread = (prev?.unread ?? 0) + (m.sender_id !== user.id && !m.read ? 1 : 0);
-      map.set(m.buyer_id, { last: m, unread });
-    }
-    return Array.from(map.entries());
-  }, [forListing, user.id]);
-
-  // Отмечаем входящие прочитанными, пока диалог открыт
-  useEffect(() => {
-    if (!buyerId || unreadInThread.length === 0) return;
-    const rows = unreadInThread.map((m) => ({ ...m, read: true }));
-    supabase.rpc('mark_read', { p_listing: listing.id, p_buyer: buyerId }).then(({ error: err }) => {
-      if (!err) onUpsert(rows);
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [unreadInThread.length, buyerId, listing.id]);
+  const chatMessages = messages.filter((m) => m.listing_id === listing.id);
+  const isSeller = listing.user_id === user.id;
+  const buyerId = isSeller
+    ? chatMessages.find((m) => m.buyer_id !== user.id)?.buyer_id
+    : user.id;
 
   useEffect(() => {
-    const el = bodyRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  }, [thread.length, buyerId]);
+    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [chatMessages.length]);
 
-  async function send() {
-    const t = text.trim();
-    if (!t || !buyerId || sending) return;
+  const send = async () => {
+    if (!text.trim() || !buyerId || sending) return;
     setSending(true);
-    setError('');
-    const { data, error: err } = await supabase
-      .from('messages')
-      .insert({ listing_id: listing.id, buyer_id: buyerId, sender_id: user.id, text: t })
-      .select()
-      .single();
-    setSending(false);
-    if (err) {
-      setError(`Не удалось отправить: ${err.message}`);
-      return;
+    const newMsg = {
+      listing_id: listing.id,
+      buyer_id: buyerId,
+      sender_id: user.id,
+      text: text.trim(),
+      read: false,
+    };
+    const { data, error } = await supabase.from('messages').insert(newMsg).select().single();
+    if (!error && data) {
+      onUpsert([data as Message]);
+      setText('');
+    } else {
+      alert('Ошибка отправки: ' + (error?.message || 'неизвестно'));
     }
-    onUpsert([data as Message]);
-    setText('');
-  }
-
-  const buyerIndex = (id: string) => buyers.findIndex(([b]) => b === id) + 1;
+    setSending(false);
+  };
 
   return (
-    <Modal onClose={onClose} className="w-[min(460px,94vw)] !overflow-hidden p-0">
-      <div className="flex items-center justify-between bg-brand px-[18px] py-4 text-white">
-        <div className="flex min-w-0 items-center gap-2">
-          {isOwner && buyerId && (
-            <button
-              type="button"
-              className="cursor-pointer rounded-lg border-0 bg-white/20 px-[10px] py-[6px] text-white"
-              onClick={() => setBuyerId(null)}
-              aria-label="Назад к списку диалогов"
-            >
-              ←
-            </button>
-          )}
-          <div className="min-w-0">
-            <h3 className="m-0 truncate text-[17px] font-bold">{listing.title}</h3>
-            <small className="block font-normal opacity-80">
-              {isOwner && buyerId ? `Покупатель ${buyerIndex(buyerId)} · ` : ''}
-              {listing.city} · {formatPrice(listing.price)}
-            </small>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+      <div className="flex h-[80vh] w-full max-w-md flex-col rounded-[13px] bg-white shadow-xl">
+        <div className="flex items-center justify-between border-b p-4">
+          <div>
+            <h3 className="m-0 text-lg font-bold text-[#202938]">{listing.title}</h3>
+            <p className="m-0 text-xs text-[#5a6b82]">{listing.price}</p>
           </div>
+          <button type="button" onClick={onClose} className="cursor-pointer border-0 bg-transparent text-xl text-[#8a97a8]">✕</button>
         </div>
-        <button
-          type="button"
-          className="ml-2 cursor-pointer rounded-lg border-0 bg-white/20 px-[10px] py-[6px] text-white"
-          onClick={onClose}
-          aria-label="Закрыть чат"
-        >
-          ✕
-        </button>
-      </div>
-
-      {isOwner && !buyerId ? (
-        <div className="h-[320px] overflow-y-auto bg-[#f7f9fc] p-[14px]">
-          {buyers.length === 0 ? (
-            <p className="m-0 text-sm text-[#8a97a8]">Пока никто не написал по этому объявлению.</p>
-          ) : (
-            <div className="flex flex-col gap-2">
-              {buyers.map(([id, info], i) => (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => setBuyerId(id)}
-                  className="relative cursor-pointer rounded-xl border border-[#e2e8f0] bg-white p-3 text-left text-[#202938]"
-                >
-                  <b className="block text-sm">Покупатель {i + 1}</b>
-                  <span className="block truncate text-[13px] text-[#5a6b82]">{info.last.text}</span>
-                  {info.unread > 0 && (
-                    <span className="absolute right-[10px] top-[10px] rounded-[10px] bg-[#e74c3c] px-[6px] py-px text-xs text-white">
-                      {info.unread}
-                    </span>
-                  )}
-                </button>
-              ))}
+        
+        <div className="flex-1 overflow-y-auto p-4">
+          {chatMessages.length === 0 && (
+            <p className="text-center text-sm text-[#8a97a8]">Начните диалог первым!</p>
+          )}
+          {chatMessages.map((m) => (
+            <div key={m.id} className={`mb-3 flex ${m.sender_id === user.id ? 'justify-end' : 'justify-start'}`}>
+              <div className={`max-w-[80%] rounded-lg p-3 text-sm ${m.sender_id === user.id ? 'bg-[#1769d2] text-white' : 'bg-[#eef2f7] text-[#202938]'}`}>
+                {m.text}
+              </div>
             </div>
-          )}
+          ))}
+          <div ref={bottomRef} />
         </div>
-      ) : (
-        <div ref={bodyRef} className="flex h-[320px] flex-col gap-2 overflow-y-auto bg-[#f7f9fc] p-[14px]">
-          {thread.length === 0 ? (
-            <p className="m-0 text-sm text-[#8a97a8]">Сообщений пока нет. Напишите первым — продавец увидит его в своём аккаунте.</p>
-          ) : (
-            thread.map((m) => {
-              const mine = m.sender_id === user.id;
-              return (
-                <div
-                  key={m.id}
-                  className={`max-w-[78%] break-words rounded-xl px-3 py-[9px] text-sm leading-[1.4] ${
-                    mine
-                      ? 'self-end rounded-br-[4px] bg-brand text-white'
-                      : 'self-start rounded-bl-[4px] border border-[#e2e8f0] bg-white'
-                  }`}
-                >
-                  {m.text}
-                  <span className="mt-[3px] block text-[11px] opacity-60">{formatTime(m.created_at)}</span>
-                </div>
-              );
-            })
-          )}
-        </div>
-      )}
 
-      <div className="bg-white px-[18px] pb-[10px] text-xs text-[#8a97a8]">
-        🔒 Номера скрыты. Общайтесь здесь — собеседник увидит сообщение в своём аккаунте.
-        {error && <div className="mt-1 text-[#c0392b]">{error}</div>}
-      </div>
-
-      {buyerId && (
-        <form
-          className="flex gap-2 border-t border-[#eef2f7] bg-white p-3"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void send();
-          }}
-        >
+        <div className="flex gap-2 border-t p-4">
           <input
-            className="min-w-0 flex-1 rounded-[9px] border border-[#ddd] p-[10px] text-[15px] outline-none focus:border-brand"
+            type="text"
             value={text}
             onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && send()}
             placeholder="Написать сообщение..."
-            maxLength={2000}
+            className="flex-1 rounded-lg border border-[#ddd] p-3 text-sm outline-none focus:border-[#1769d2]"
           />
-          <button type="submit" className={`${btnCls} !px-4 !py-[10px]`} disabled={sending || !text.trim()}>
+          <button
+            type="button"
+            onClick={send}
+            disabled={sending}
+            className="cursor-pointer rounded-lg border-0 bg-[#1769d2] px-4 text-white disabled:opacity-50"
+          >
             ➤
           </button>
-        </form>
-      )}
-    </Modal>
+        </div>
+      </div>
+    </div>
   );
 }
