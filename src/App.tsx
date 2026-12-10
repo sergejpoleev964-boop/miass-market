@@ -19,8 +19,8 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
 
-  const [category, setCategory] = useState('Все');
-  const [subcategory, setSubcategory] = useState('Все');
+  const [category, setCategory] = useState('All');
+  const [subcategory, setSubcategory] = useState('All');
   const [searchText, setSearchText] = useState('');
   const [query, setQuery] = useState('');
 
@@ -135,8 +135,8 @@ export default function App() {
     const q = query.trim().toLowerCase();
     return listings.filter(
       (x) =>
-        (category === 'Все' || x.category === category) &&
-        (subcategory === 'Все' || x.sub === subcategory) &&
+        (category === 'All' || x.category === category) &&
+        (subcategory === 'All' || x.sub === subcategory) &&
         (x.title.toLowerCase().includes(q) || x.city.toLowerCase().includes(q)),
     );
   }, [listings, category, subcategory, query]);
@@ -147,12 +147,12 @@ export default function App() {
 
   function selectCategory(name: string) {
     setCategory(name);
-    setSubcategory('Все');
+    setSubcategory('All');
   }
 
   function resetFilters() {
-    setCategory('Все');
-    setSubcategory('Все');
+    setCategory('All');
+    setSubcategory('All');
     setSearchText('');
     setQuery('');
   }
@@ -185,7 +185,7 @@ export default function App() {
     setChatListing(null);
   }
 
-  const subs = category !== 'Все' ? CATS[category]?.subs ?? [] : [];
+  const subs = category !== 'All' ? CATS[category]?.subs ?? [] : [];
 
   const catBtn = (active: boolean) =>
     `cursor-pointer rounded-[9px] border p-[13px] text-base ${
@@ -258,7 +258,7 @@ export default function App() {
         </div>
 
         <div className="mb-3 flex flex-wrap gap-2">
-          <button type="button" className={catBtn(category === 'Все')} onClick={() => selectCategory('Все')}>
+          <button type="button" className={catBtn(category === 'All')} onClick={() => selectCategory('All')}>
             Все
           </button>
           {Object.entries(CATS).map(([name, c]) => (
@@ -270,9 +270,9 @@ export default function App() {
 
         {subs.length > 0 && (
           <div className="mb-5 flex flex-wrap gap-2">
-            {['Все', ...subs].map((s) => (
+            {['All', ...subs].map((s) => (
               <button key={s} type="button" className={subBtn(subcategory === s)} onClick={() => setSubcategory(s)}>
-                {s}
+                {s === 'All' ? 'Все' : s}
               </button>
             ))}
           </div>
