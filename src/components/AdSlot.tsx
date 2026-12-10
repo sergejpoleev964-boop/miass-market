@@ -1,4 +1,4 @@
-import { ADS, SHOW_AD_PLACEHOLDER, adMailto } from '../lib/config';
+
 
 interface Props {
   // Номер места: рекламы в ADS чередуются по кругу
