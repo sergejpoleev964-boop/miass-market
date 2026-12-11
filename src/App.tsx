@@ -5,6 +5,7 @@ import AdSlot from './components/AdSlot';
 import AuthModal from './components/AuthModal';
 import ChatModal from './components/ChatModal';
 import InboxModal from './components/InboxModal';
+import InstallPrompt from './components/InstallPrompt';
 import ListingCard from './components/ListingCard';
 import ListingForm from './components/ListingForm';
 import SupportModal from './components/SupportModal';
@@ -30,6 +31,7 @@ const isConfigured = Boolean(url && key);
 const supabase = createClient(
   url ?? 'https://placeholder.supabase.co',
   key ?? 'placeholder-key',
+  { auth: { persistSession: true, autoRefreshToken: true } },
 );
 
 const SUPPORT_EMAIL = 'sergejpoleev964@gmail.com';
@@ -423,6 +425,8 @@ export default function App() {
           onClose={() => setShowInbox(false)}
         />
       )}
+      
+      <InstallPrompt user={user} />
     </>
   );
 }
