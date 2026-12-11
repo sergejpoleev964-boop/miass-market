@@ -186,12 +186,29 @@ export default function App() {
     else setShowForm(true);
   }
 
-  function openChat(listing: Listing) {
+  async function openChat(listing: Listing) {
     if (!user) {
       setShowAuth(true);
       return;
     }
     setChatListing(listing);
+
+    const unreadMsgs = messages.filter(
+      (m) => m.listing_id === listing.id && m.sender_id !== user.id && !m.read
+    );
+
+    if (unreadMsgs.length > 0) {
+      await supabase
+        .from('messages')
+        .update({ read: true })
+        .in('id', unreadMsgs.map((m) => m.id));
+
+      setMessages((prev) =>
+        prev.map((m) =>
+          unreadMsgs.some((um) => um.id === m.id) ? { ...m, read: true } : m
+        )
+      );
+    }
   }
 
   async function deleteListing(listing: Listing) {
