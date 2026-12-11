@@ -4,6 +4,8 @@ import { formatAgo, formatPrice } from '../lib/format';
 import { catColor } from '../lib/theme';
 import type { Listing } from '../types';
 import PhotoViewer from './PhotoViewer';
+import MapView from './MapView';
+import Modal from './Modal';
 
 interface Props {
   listing: Listing;
@@ -20,7 +22,12 @@ const tagCls = 'rounded-full border border-white/60 bg-white/70 px-3 py-[3px] te
 export default function ListingCard({ listing, isOwn, unread, isFav, onToggleFav, onDelete, onChat }: Props) {
   const photos = listing.photos ?? [];
   const [viewer, setViewer] = useState(false);
+  const [showMap, setShowMap] = useState(false);
   const color = catColor(listing.category);
+
+  // Если координат нет, используем координаты Миасса по умолчанию
+  const lat = listing.lat ?? 55.045;
+  const lng = listing.lng ?? 60.105;
 
   return (
     <div
@@ -67,8 +74,17 @@ export default function ListingCard({ listing, isOwn, unread, isFav, onToggleFav
           </div>
           <h3 className="mb-0 mt-2 text-[18px] font-bold leading-tight">{listing.title}</h3>
           <div className="mt-1 text-[22px] font-bold text-brand">{formatPrice(listing.price)}</div>
+          
+          {/* Сделали город кликабельным для открытия карты */}
           <p className="m-0 mt-1 text-sm text-[#5a6b82]">
-            {listing.city} · {formatAgo(listing.created_at)}
+            <button 
+              type="button" 
+              onClick={() => setShowMap(true)} 
+              className="cursor-pointer border-0 bg-transparent p-0 text-sm text-[#5a6b82] underline decoration-dotted hover:text-brand"
+            >
+              {listing.city}
+            </button>
+            {' · '} {formatAgo(listing.created_at)}
           </p>
         </div>
       </div>
@@ -98,6 +114,24 @@ export default function ListingCard({ listing, isOwn, unread, isFav, onToggleFav
       </div>
 
       {viewer && <PhotoViewer photos={photos} onClose={() => setViewer(false)} />}
+      
+      {/* Модальное окно с картой */}
+      {showMap && (
+        <Modal onClose={() => setShowMap(false)} className="w-[min(500px,96vw)] p-4">
+          <div className="mb-3 flex items-center justify-between">
+            <h3 className="m-0 text-lg font-bold">Где находится</h3>
+            <button 
+              type="button" 
+              onClick={() => setShowMap(false)} 
+              className="cursor-pointer border-0 bg-transparent text-xl text-gray-500"
+            >
+              ✕
+            </button>
+          </div>
+          <MapView lat={lat} lng={lng} title={listing.title} />
+          <p className="mt-2 text-center text-sm text-gray-500">{listing.city}</p>
+        </Modal>
+      )}
     </div>
   );
 }
