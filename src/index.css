@@ -2,9 +2,28 @@
 @tailwind components;
 @tailwind utilities;
 
+html,
+body {
+  background: #ffffff;
+}
+
 body {
   margin: 0;
+  min-height: 100vh;
   font-family: Arial, sans-serif;
-  background: #f3f5f8;
   color: #202938;
+}
+
+.panel-top {
+  background:
+    radial-gradient(90% 38% at 100% 0%, #fbd7ee 0%, rgba(251, 215, 238, 0) 100%),
+    radial-gradient(80% 34% at 0% 0%, #c5d6fa 0%, rgba(197, 214, 250, 0) 100%),
+    linear-gradient(180deg, #ebdffb 0%, #efe6fc 60%, #ece6fb 100%);
+}
+
+.panel-list {
+  background:
+    radial-gradient(70% 45% at 100% 0%, #f28ba8 0%, rgba(242, 139, 168, 0) 100%),
+    radial-gradient(60% 30% at 0% 100%, #bfc9f8 0%, rgba(191, 201, 248, 0) 100%),
+    linear-gradient(135deg, #b8b0f3 0%, #d6a9df 50%, #f3b3cc 100%);
 }
