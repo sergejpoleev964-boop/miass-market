@@ -1,84 +1,11 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import type { User } from '@supabase/supabase-js';
-import { createClient } from '@supabase/supabase-js';
+import { CATS } from '../lib/categories';
+import { removePhotos, uploadPhotos } from '../lib/photos';
+import { supabase } from '../lib/supabase';
+import { btnCls, btnGhostCls, inputCls } from '../lib/ui';
 import type { Listing } from '../types';
 import Modal from './Modal';
-
-const url = import.meta.env.VITE_SUPABASE_URL as string;
-const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string;
-const supabase = createClient(url, key);
-
-const BUCKET = 'listing-photos';
-
-async function compressImage(file: File, maxSide = 1280, quality = 0.82): Promise<Blob> {
-  const bitmap = await createImageBitmap(file);
-  const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
-  const w = Math.round(bitmap.width * scale);
-  const h = Math.round(bitmap.height * scale);
-  const canvas = document.createElement('canvas');
-  canvas.width = w;
-  canvas.height = h;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) throw new Error('Не удалось обработать фото');
-  ctx.drawImage(bitmap, 0, 0, w, h);
-  bitmap.close();
-  return new Promise((resolve, reject) => {
-    canvas.toBlob(
-      (b) => (b ? resolve(b) : reject(new Error('Не удалось обработать фото'))),
-      'image/jpeg',
-      quality,
-    );
-  });
-}
-
-async function uploadPhotos(userId: string, files: File[]): Promise<string[]> {
-  const urls: string[] = [];
-  try {
-    for (const file of files) {
-      const blob = await compressImage(file);
-      const path = `${userId}/${crypto.randomUUID()}.jpg`;
-      const { error } = await supabase.storage
-        .from(BUCKET)
-        .upload(path, blob, { contentType: 'image/jpeg', cacheControl: '31536000' });
-      if (error) throw error;
-      urls.push(supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl);
-    }
-  } catch (e) {
-    await removePhotos(urls);
-    throw e;
-  }
-  return urls;
-}
-
-async function removePhotos(urls: string[]): Promise<void> {
-  const marker = `/${BUCKET}/`;
-  const paths = urls
-    .map((u) => {
-      const i = u.indexOf(marker);
-      return i === -1 ? '' : decodeURIComponent(u.slice(i + marker.length).split('?')[0]);
-    })
-    .filter(Boolean);
-  if (paths.length > 0) {
-    await supabase.storage.from(BUCKET).remove(paths);
-  }
-}
-
-const CATS = {
-  'Недвижимость': { subs: ['Квартиры', 'Дома', 'Комнаты', 'Гаражи', 'Участки'] },
-  'Транспорт': { subs: ['Автомобили', 'Мотоциклы', 'Велосипеды', 'Запчасти'] },
-  'Электроника': { subs: ['Телефоны', 'Ноутбуки', 'ТВ и аудио', 'Игры и приставки'] },
-  'Бытовая техника': { subs: ['Холодильники', 'Стиральные машины', 'Плиты', 'Пылесосы', 'Климат'] },
-  'Дом и сад': { subs: ['Мебель', 'Инструменты', 'Растения', 'Декор'] },
-  'Одежда': { subs: ['Мужское', 'Женское', 'Детское', 'Обувь', 'Аксессуары'] },
-  'Работа': { subs: ['Вакансии', 'Резюме', 'Подработка'] },
-  'Услуги': { subs: ['Ремонт', 'Красота', 'Обучение', 'Грузоперевозки'] },
-  'Животные': { subs: ['Кошки', 'Собаки', 'Птицы', 'Аквариум'] },
-  'Прочее': { subs: ['Разное'] }
-};
-
-const inputCls = 'rounded-[9px] border border-[#ddd] p-[13px] text-base outline-none focus:border-[#1769d2]';
-const btnCls = 'cursor-pointer rounded-[9px] border-0 bg-[#1769d2] p-[13px] text-base text-white';
-const btnGhostCls = 'cursor-pointer rounded-[9px] border-0 bg-[#eef2f7] p-[13px] text-base text-[#3b4a5f]';
 
 const MAX_PHOTOS = 4;
 const catNames = Object.keys(CATS);
@@ -99,7 +26,8 @@ export default function ListingForm({ user, onClose, onCreated }: Props) {
   const [price, setPrice] = useState('');
   const [city, setCity] = useState('Миасс');
   const [category, setCategory] = useState(catNames[0]);
-  const [sub, setSub] = useState(CATS[catNames[0] as keyof typeof CATS].subs[0]);
+  const [sub, setSub] = useState(CATS[catNames[0]].subs[0]);
+  const [condition, setCondition] = useState('');
   const [photos, setPhotos] = useState<Picked[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -110,7 +38,7 @@ export default function ListingForm({ user, onClose, onCreated }: Props) {
 
   function changeCategory(value: string) {
     setCategory(value);
-    setSub(CATS[value as keyof typeof CATS]?.subs[0] ?? 'Разное');
+    setSub(CATS[value]?.subs[0] ?? 'Разное');
   }
 
   function onPick(e: ChangeEvent<HTMLInputElement>) {
@@ -157,6 +85,7 @@ export default function ListingForm({ user, onClose, onCreated }: Props) {
         category,
         sub,
         photos: urls,
+        condition: condition || null,
       })
       .select()
       .single();
@@ -203,8 +132,15 @@ export default function ListingForm({ user, onClose, onCreated }: Props) {
         </select>
         <label className={label}>Подкатегория</label>
         <select className={`${inputCls} w-full bg-white`} value={sub} onChange={(e) => setSub(e.target.value)}>
-          {CATS[category as keyof typeof CATS].subs.map((s) => (
+          {CATS[category].subs.map((s) => (
             <option key={s}>{s}</option>
+          ))}
+        </select>
+        <label className={label}>Состояние</label>
+        <select className={`${inputCls} w-full bg-white`} value={condition} onChange={(e) => setCondition(e.target.value)}>
+          <option value="">Не указано</option>
+          {['Новое', 'Отличное', 'Хорошее', 'Б/у', 'Аренда'].map((c) => (
+            <option key={c}>{c}</option>
           ))}
         </select>
 
@@ -224,7 +160,7 @@ export default function ListingForm({ user, onClose, onCreated }: Props) {
             </div>
           ))}
           {photos.length < MAX_PHOTOS && (
-            <label className="flex h-[72px] w-[72px] cursor-pointer items-center justify-center rounded-[9px] border border-dashed border-[#d5e2f5] bg-[#f7f9fc] text-[28px] text-[#1769d2]">
+            <label className="flex h-[72px] w-[72px] cursor-pointer items-center justify-center rounded-[9px] border border-dashed border-[#d5e2f5] bg-[#f7f9fc] text-[28px] text-brand">
               ＋
               <input type="file" accept="image/*" multiple className="hidden" onChange={onPick} />
             </label>
