@@ -8,6 +8,8 @@ export interface Listing {
   sub: string;
   photos: string[];
   condition: string | null;
+  lat: number | null;
+  lng: number | null;
   created_at: string;
 }
 
