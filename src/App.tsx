@@ -291,8 +291,8 @@ export default function App() {
 
         <section className="panel-top rounded-[28px] p-5">
           <div className="flex items-center gap-3">
-            <div className="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-[14px] bg-brand text-[26px]">
-              🏪
+            <div className="flex h-[52px] w-[52px] shrink-0 items-center justify-center overflow-hidden rounded-[14px]">
+              <img src="/logo.png" alt="Логотип" className="h-full w-full object-cover" />
             </div>
             <div className="min-w-0">
               <h1 className="m-0 text-[28px] font-bold leading-tight">Миасс Маркет</h1>
