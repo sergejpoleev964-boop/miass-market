@@ -75,7 +75,6 @@ export default function ListingCard({ listing, isOwn, unread, isFav, onToggleFav
           <h3 className="mb-0 mt-2 text-[18px] font-bold leading-tight">{listing.title}</h3>
           <div className="mt-1 text-[22px] font-bold text-brand">{formatPrice(listing.price)}</div>
           
-          {/* Сделали город кликабельным для открытия карты */}
           <p className="m-0 mt-1 text-sm text-[#5a6b82]">
             <button 
               type="button" 
@@ -115,7 +114,6 @@ export default function ListingCard({ listing, isOwn, unread, isFav, onToggleFav
 
       {viewer && <PhotoViewer photos={photos} onClose={() => setViewer(false)} />}
       
-      {/* Модальное окно с картой */}
       {showMap && (
         <Modal onClose={() => setShowMap(false)} className="w-[min(500px,96vw)] p-4">
           <div className="mb-3 flex items-center justify-between">
