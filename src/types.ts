@@ -6,6 +6,8 @@ export interface Listing {
   city: string;
   category: string;
   sub: string;
+  photos: string[];
+  condition: string | null;
   created_at: string;
 }
 
