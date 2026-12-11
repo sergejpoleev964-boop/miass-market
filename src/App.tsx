@@ -10,7 +10,6 @@ import ListingForm from './components/ListingForm';
 import SupportModal from './components/SupportModal';
 import type { Listing, Message } from './types';
 
-// ВСТРОЕННЫЕ ДАННЫЕ ИЗ ПАПКИ LIB
 const CATS = {
   'Недвижимость': { emoji: '🏠', subs: ['Квартиры', 'Дома', 'Комнаты', 'Гаражи', 'Участки'] },
   'Транспорт': { emoji: '🚗', subs: ['Автомобили', 'Мотоциклы', 'Велосипеды', 'Запчасти'] },
@@ -34,7 +33,6 @@ const supabase = createClient(
 );
 
 const SUPPORT_EMAIL = 'sergejpoleev964@gmail.com';
-const AD_EVERY = 6;
 const btnCls = 'cursor-pointer rounded-[9px] border-0 bg-[#1769d2] p-[13px] text-base text-white';
 
 export default function App() {
@@ -225,9 +223,9 @@ export default function App() {
   return (
     <>
       <header className="bg-[#1769d2] px-[7%] py-[25px] text-white">
-        <div className="flex items-start justify-between gap-3">
+        <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
           <h1 className="m-0 text-[30px] font-bold">🏙️ Миасс Маркет</h1>
-          <div className="flex shrink-0 items-start gap-2">
+          <div className="flex flex-wrap items-start gap-2">
             {user && (
               <button
                 type="button"
