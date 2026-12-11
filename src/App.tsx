@@ -290,8 +290,8 @@ export default function App() {
         )}
 
         <section className="panel-top rounded-[28px] p-5">
-          <div className="flex items-center gap-3">
-            <div className="flex h-[52px] w-[52px] shrink-0 items-center justify-center overflow-hidden rounded-[14px]">
+          <div className="flex items-center gap-4">
+            <div className="flex h-[72px] w-[72px] shrink-0 items-center justify-center overflow-hidden rounded-[16px]">
               <img src="/logo.png" alt="Логотип" className="h-full w-full object-cover" />
             </div>
             <div className="min-w-0">
