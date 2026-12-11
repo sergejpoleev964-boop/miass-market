@@ -4,6 +4,7 @@ import { createClient } from '@supabase/supabase-js';
 import AdSlot from './components/AdSlot';
 import AuthModal from './components/AuthModal';
 import ChatModal from './components/ChatModal';
+import InboxModal from './components/InboxModal';
 import ListingCard from './components/ListingCard';
 import ListingForm from './components/ListingForm';
 import SupportModal from './components/SupportModal';
@@ -34,9 +35,8 @@ const supabase = createClient(
 
 const SUPPORT_EMAIL = 'sergejpoleev964@gmail.com';
 const AD_EVERY = 6;
-const btnCls = 'cursor-pointer rounded-[9px] border-0 bg-brand p-[13px] text-base text-white';
+const btnCls = 'cursor-pointer rounded-[9px] border-0 bg-[#1769d2] p-[13px] text-base text-white';
 
-// ОСНОВНОЙ КОМПОНЕНТ
 export default function App() {
   const [user, setUser] = useState<User | null>(null);
   const [listings, setListings] = useState<Listing[]>([]);
@@ -52,6 +52,7 @@ export default function App() {
   const [showAuth, setShowAuth] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [showSupport, setShowSupport] = useState(false);
+  const [showInbox, setShowInbox] = useState(false);
   const [chatListing, setChatListing] = useState<Listing | null>(null);
 
   const userId = user?.id ?? null;
@@ -214,19 +215,28 @@ export default function App() {
 
   const catBtn = (active: boolean) =>
     `cursor-pointer rounded-[9px] border p-[13px] text-base ${
-      active ? 'border-brand bg-brand text-white' : 'border-[#d5e2f5] bg-white text-brand'
+      active ? 'border-[#1769d2] bg-[#1769d2] text-white' : 'border-[#d5e2f5] bg-white text-[#1769d2]'
     }`;
   const subBtn = (active: boolean) =>
     `cursor-pointer rounded-[9px] border-0 px-3 py-[9px] text-sm ${
-      active ? 'bg-brand text-white' : 'bg-[#eef2f7] text-[#3b4a5f]'
+      active ? 'bg-[#1769d2] text-white' : 'bg-[#eef2f7] text-[#3b4a5f]'
     }`;
 
   return (
     <>
-      <header className="bg-brand px-[7%] py-[25px] text-white">
+      <header className="bg-[#1769d2] px-[7%] py-[25px] text-white">
         <div className="flex items-start justify-between gap-3">
           <h1 className="m-0 text-[30px] font-bold">🏙️ Миасс Маркет</h1>
           <div className="flex shrink-0 items-start gap-2">
+            {user && (
+              <button
+                type="button"
+                className="cursor-pointer rounded-lg border-0 bg-white/20 px-3 py-2 text-sm text-white"
+                onClick={() => setShowInbox(true)}
+              >
+                Мои сообщения
+              </button>
+            )}
             <button
               type="button"
               className="cursor-pointer rounded-lg border-0 bg-white/20 px-3 py-2 text-sm text-white"
@@ -262,13 +272,13 @@ export default function App() {
       <main className="mx-auto my-[25px] max-w-[1000px] p-[15px]">
         {!isConfigured && (
           <p className="mb-5 rounded-[9px] bg-[#fff4d6] p-3 text-sm text-[#7a5b00]">
-            Supabase не настроен: добавьте переменные VITE_SUPABASE_URL и VITE_SUPABASE_ANON_KEY.
+            Supabase не настроен.
           </p>
         )}
 
         <div className="mb-5 flex gap-[10px] max-[500px]:flex-col">
           <input
-            className="min-w-0 flex-1 rounded-[9px] border border-[#ddd] p-[13px] text-base outline-none focus:border-brand"
+            className="min-w-0 flex-1 rounded-[9px] border border-[#ddd] p-[13px] text-base outline-none focus:border-[#1769d2]"
             placeholder="Что вы ищете?"
             autoComplete="off"
             value={searchText}
@@ -319,10 +329,6 @@ export default function App() {
           </span>
         </div>
 
-        <div className="mt-4">
-          <AdSlot index={0} />
-        </div>
-
         <h2 className="my-[19.92px] text-2xl font-bold">Свежие объявления</h2>
 
         {loadError && <p className="text-sm text-[#c0392b]">Ошибка загрузки: {loadError}</p>}
@@ -337,7 +343,7 @@ export default function App() {
           </p>
         ) : (
           <div className="mt-[15px] grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-[15px]">
-            {filtered.map((l, i) => (
+            {filtered.map((l) => (
               <Fragment key={l.id}>
                 <ListingCard
                   listing={l}
@@ -346,11 +352,6 @@ export default function App() {
                   onDelete={deleteListing}
                   onChat={openChat}
                 />
-                {(i + 1) % AD_EVERY === 0 && (
-                  <div className="col-span-full">
-                    <AdSlot index={Math.floor((i + 1) / AD_EVERY)} />
-                  </div>
-                )}
               </Fragment>
             ))}
           </div>
@@ -362,13 +363,13 @@ export default function App() {
         <div className="mt-2 text-sm">
           <button
             type="button"
-            className="cursor-pointer border-0 bg-transparent p-0 text-sm text-brand"
+            className="cursor-pointer border-0 bg-transparent p-0 text-sm text-[#1769d2]"
             onClick={() => setShowSupport(true)}
           >
             Поддержка
           </button>
           {' · '}
-          <a href={`mailto:${SUPPORT_EMAIL}`} className="text-brand">
+          <a href={`mailto:${SUPPORT_EMAIL}`} className="text-[#1769d2]">
             {SUPPORT_EMAIL}
           </a>
         </div>
@@ -393,6 +394,18 @@ export default function App() {
           messages={messages}
           onUpsert={upsertMessages}
           onClose={() => setChatListing(null)}
+        />
+      )}
+      {showInbox && user && (
+        <InboxModal
+          user={user}
+          listings={listings}
+          messages={messages}
+          onOpen={(l) => {
+            setShowInbox(false);
+            setChatListing(l);
+          }}
+          onClose={() => setShowInbox(false)}
         />
       )}
     </>
