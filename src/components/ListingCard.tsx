@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { CATS } from '../lib/categories';
-import { formatAgo, formatPrice } from '../format';
-import { catColor } from '../theme';
+import { formatAgo, formatPrice } from '../lib/format';
+import { catColor } from '../lib/theme';
 import type { Listing } from '../types';
 import PhotoViewer from './PhotoViewer';
 
