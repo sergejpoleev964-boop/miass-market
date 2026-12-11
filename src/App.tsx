@@ -1,6 +1,5 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import type { User } from '@supabase/supabase-js';
-import { createClient } from '@supabase/supabase-js';
 import AdSlot from './components/AdSlot';
 import AuthModal from './components/AuthModal';
 import ChatModal from './components/ChatModal';
@@ -9,33 +8,18 @@ import InstallPrompt from './components/InstallPrompt';
 import ListingCard from './components/ListingCard';
 import ListingForm from './components/ListingForm';
 import SupportModal from './components/SupportModal';
+import { CATS } from './lib/categories';
+import { AD_EVERY, SUPPORT_EMAIL } from './lib/config';
+import { removePhotos } from './lib/photos';
+import { isConfigured, supabase } from './lib/supabase';
 import type { Listing, Message } from './types';
 
-const CATS = {
-  'Недвижимость': { emoji: '🏠', subs: ['Квартиры', 'Дома', 'Комнаты', 'Гаражи', 'Участки'] },
-  'Транспорт': { emoji: '🚗', subs: ['Автомобили', 'Мотоциклы', 'Велосипеды', 'Запчасти'] },
-  'Электроника': { emoji: '📱', subs: ['Телефоны', 'Ноутбуки', 'ТВ и аудио', 'Игры и приставки'] },
-  'Бытовая техника': { emoji: '🧺', subs: ['Холодильники', 'Стиральные машины', 'Плиты', 'Пылесосы', 'Климат'] },
-  'Дом и сад': { emoji: '🛋️', subs: ['Мебель', 'Инструменты', 'Растения', 'Декор'] },
-  'Одежда': { emoji: '👕', subs: ['Мужское', 'Женское', 'Детское', 'Обувь', 'Аксессуары'] },
-  'Работа': { emoji: '💼', subs: ['Вакансии', 'Резюме', 'Подработка'] },
-  'Услуги': { emoji: '🛠️', subs: ['Ремонт', 'Красота', 'Обучение', 'Грузоперевозки'] },
-  'Животные': { emoji: '🐾', subs: ['Кошки', 'Собаки', 'Птицы', 'Аквариум'] },
-  'Прочее': { emoji: '📦', subs: ['Разное'] }
-};
+type Sort = 'new' | 'cheap' | 'expensive';
 
-const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
-const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
-
-const isConfigured = Boolean(url && key);
-const supabase = createClient(
-  url ?? 'https://placeholder.supabase.co',
-  key ?? 'placeholder-key',
-  { auth: { persistSession: true, autoRefreshToken: true } },
-);
-
-const SUPPORT_EMAIL = 'sergejpoleev964@gmail.com';
-const btnCls = 'cursor-pointer rounded-[9px] border-0 bg-[#1769d2] p-[13px] text-base text-white';
+const pill = 'cursor-pointer rounded-full border border-[#e3e6f0] bg-white px-3 py-[7px] text-sm text-[#202938]';
+const field =
+  'w-full rounded-[12px] border border-white/60 bg-white/70 px-4 py-3 text-base outline-none focus:border-brand';
+const lbl = 'mb-1 mt-4 block text-base text-[#5a6b82]';
 
 export default function App() {
   const [user, setUser] = useState<User | null>(null);
@@ -44,20 +28,24 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
 
-  const [category, setCategory] = useState('All');
-  const [subcategory, setSubcategory] = useState('All');
-  const [searchText, setSearchText] = useState('');
-  const [query, setQuery] = useState('');
-  const [minPrice, setMinPrice] = useState('');
-  const [maxPrice, setMaxPrice] = useState('');
+  const [category, setCategory] = useState('Все');
+  const [subcategory, setSubcategory] = useState('Все');
+  const [search, setSearch] = useState('');
+  const [priceFrom, setPriceFrom] = useState('');
+  const [priceTo, setPriceTo] = useState('');
+  const [sort, setSort] = useState<Sort>('new');
+  const [showFavs, setShowFavs] = useState(false);
+  const [favs, setFavs] = useState<string[]>([]);
 
   const [showAuth, setShowAuth] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [showSupport, setShowSupport] = useState(false);
   const [showInbox, setShowInbox] = useState(false);
+  const [chatBuyerId, setChatBuyerId] = useState<string | null>(null);
   const [chatListing, setChatListing] = useState<Listing | null>(null);
 
   const userId = user?.id ?? null;
+  const favKey = `miass_favs_${userId ?? 'guest'}`;
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setUser(data.session?.user ?? null));
@@ -66,6 +54,14 @@ export default function App() {
     } = supabase.auth.onAuthStateChange((_event, session) => setUser(session?.user ?? null));
     return () => subscription.unsubscribe();
   }, []);
+
+  useEffect(() => {
+    try {
+      setFavs(JSON.parse(localStorage.getItem(favKey) ?? '[]') as string[]);
+    } catch {
+      setFavs([]);
+    }
+  }, [favKey]);
 
   useEffect(() => {
     if (!isConfigured) {
@@ -159,38 +155,62 @@ export default function App() {
     return map;
   }, [messages, userId]);
 
+  const totalUnread = Object.values(unreadByListing).reduce((a, b) => a + b, 0);
+  const favCount = useMemo(() => listings.filter((l) => favs.includes(l.id)).length, [listings, favs]);
+
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    const min = minPrice ? Number(minPrice) : 0;
-    const max = maxPrice ? Number(maxPrice) : Infinity;
-
-    return listings.filter((x) => {
-      const price = x.price ?? 0;
-      const matchCategory = category === 'All' || x.category === category;
-      const matchSub = subcategory === 'All' || x.sub === subcategory;
-      const matchQuery = x.title.toLowerCase().includes(q) || x.city.toLowerCase().includes(q);
-      const matchPrice = price >= min && price <= max;
-
-      return matchCategory && matchSub && matchQuery && matchPrice;
+    const q = search.trim().toLowerCase();
+    const from = priceFrom.trim() === '' ? null : Number(priceFrom);
+    const to = priceTo.trim() === '' ? null : Number(priceTo);
+    const list = listings.filter((x) => {
+      if (showFavs && !favs.includes(x.id)) return false;
+      if (category !== 'Все' && x.category !== category) return false;
+      if (subcategory !== 'Все' && x.sub !== subcategory) return false;
+      if (q && !(x.title.toLowerCase().includes(q) || x.city.toLowerCase().includes(q))) return false;
+      if (from !== null || to !== null) {
+        if (x.price === null) return false;
+        if (from !== null && x.price < from) return false;
+        if (to !== null && x.price > to) return false;
+      }
+      return true;
     });
-  }, [listings, category, subcategory, query, minPrice, maxPrice]);
+    if (sort !== 'new') {
+      const k = sort === 'cheap' ? 1 : -1;
+      list.sort((a, b) => {
+        if (a.price === null && b.price === null) return 0;
+        if (a.price === null) return 1;
+        if (b.price === null) return -1;
+        return (a.price - b.price) * k;
+      });
+    }
+    return list;
+  }, [listings, favs, showFavs, category, subcategory, search, priceFrom, priceTo, sort]);
 
-  function applySearch() {
-    setQuery(searchText);
+  function toggleFav(listing: Listing) {
+    setFavs((prev) => {
+      const next = prev.includes(listing.id) ? prev.filter((x) => x !== listing.id) : [...prev, listing.id];
+      try {
+        localStorage.setItem(favKey, JSON.stringify(next));
+      } catch {
+        /* ignore */
+      }
+      return next;
+    });
   }
 
   function selectCategory(name: string) {
     setCategory(name);
-    setSubcategory('All');
+    setSubcategory('Все');
   }
 
   function resetFilters() {
-    setCategory('All');
-    setSubcategory('All');
-    setSearchText('');
-    setQuery('');
-    setMinPrice('');
-    setMaxPrice('');
+    setCategory('Все');
+    setSubcategory('Все');
+    setSearch('');
+    setPriceFrom('');
+    setPriceTo('');
+    setSort('new');
+    setShowFavs(false);
   }
 
   function openForm() {
@@ -198,29 +218,12 @@ export default function App() {
     else setShowForm(true);
   }
 
-  async function openChat(listing: Listing) {
+  function openChat(listing: Listing) {
     if (!user) {
       setShowAuth(true);
       return;
     }
     setChatListing(listing);
-
-    const unreadMsgs = messages.filter(
-      (m) => m.listing_id === listing.id && m.sender_id !== user.id && !m.read
-    );
-
-    if (unreadMsgs.length > 0) {
-      await supabase
-        .from('messages')
-        .update({ read: true })
-        .in('id', unreadMsgs.map((m) => m.id));
-
-      setMessages((prev) =>
-        prev.map((m) =>
-          unreadMsgs.some((um) => um.id === m.id) ? { ...m, read: true } : m
-        )
-      );
-    }
   }
 
   async function deleteListing(listing: Listing) {
@@ -230,6 +233,7 @@ export default function App() {
       window.alert(`Не удалось удалить: ${error.message}`);
       return;
     }
+    void removePhotos(listing.photos ?? []);
     setListings((prev) => prev.filter((x) => x.id !== listing.id));
   }
 
@@ -238,191 +242,243 @@ export default function App() {
     setChatListing(null);
   }
 
-  const subs = category !== 'All' ? CATS[category as keyof typeof CATS]?.subs ?? [] : [];
-
-  const catBtn = (active: boolean) =>
-    `cursor-pointer rounded-[9px] border p-[13px] text-base ${
-      active ? 'border-[#1769d2] bg-[#1769d2] text-white' : 'border-[#d5e2f5] bg-white text-[#1769d2]'
+  const subs = category !== 'Все' ? CATS[category]?.subs ?? [] : [];
+  const chip = (active: boolean) =>
+    `cursor-pointer rounded-full border border-[#e3e6f0] px-4 py-2 text-base ${
+      active ? 'border-brand bg-brand text-white' : 'bg-white text-[#202938]'
     }`;
-  const subBtn = (active: boolean) =>
-    `cursor-pointer rounded-[9px] border-0 px-3 py-[9px] text-sm ${
-      active ? 'bg-[#1769d2] text-white' : 'bg-[#eef2f7] text-[#3b4a5f]'
+  const subChip = (active: boolean) =>
+    `cursor-pointer rounded-full border-0 px-3 py-[6px] text-sm ${
+      active ? 'bg-brand text-white' : 'bg-white/70 text-[#3b4a5f]'
     }`;
 
   return (
     <>
-      <header className="bg-[#1769d2] px-[7%] py-[25px] text-white">
-        <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
-          <h1 className="m-0 text-[30px] font-bold">🏙️ Миасс Маркет</h1>
-          <div className="flex flex-wrap items-start gap-2">
-            {user && (
-              <button
-                type="button"
-                className="cursor-pointer rounded-lg border-0 bg-white/20 px-3 py-2 text-sm text-white"
-                onClick={() => setShowInbox(true)}
-              >
-                Мои сообщения
+      <div className="mx-auto max-w-[640px] px-3 pb-4 pt-3">
+        <div className="mb-3 flex flex-wrap items-center justify-end gap-2">
+          <button type="button" className={pill} onClick={() => setShowSupport(true)}>
+            Поддержка
+          </button>
+          {user && (
+            <button type="button" className={`${pill} relative`} onClick={() => setShowInbox(true)}>
+              ✉️ Сообщения
+              {totalUnread > 0 && (
+                <span className="absolute -right-[6px] -top-[6px] rounded-[10px] bg-[#e74c3c] px-[6px] py-px text-xs text-white">
+                  {totalUnread}
+                </span>
+              )}
+            </button>
+          )}
+          {user ? (
+            <>
+              <span className="max-w-[40vw] truncate text-sm text-[#3b4a5f]">{user.email}</span>
+              <button type="button" className={pill} onClick={signOut}>
+                Выйти
               </button>
-            )}
+            </>
+          ) : (
+            <button type="button" className={pill} onClick={() => setShowAuth(true)}>
+              Войти
+            </button>
+          )}
+        </div>
+
+        {!isConfigured && (
+          <p className="mb-3 rounded-[12px] bg-[#fff4d6] p-3 text-sm text-[#7a5b00]">
+            Supabase не настроен: добавьте переменные VITE_SUPABASE_URL и VITE_SUPABASE_ANON_KEY.
+          </p>
+        )}
+
+        <section className="panel-top rounded-[28px] p-5">
+          <div className="flex items-center gap-3">
+            <div className="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-[14px] bg-brand text-[26px]">
+              🏪
+            </div>
+            <div className="min-w-0">
+              <h1 className="m-0 text-[28px] font-bold leading-tight">Миасс Маркет</h1>
+              <p className="m-0 text-base text-[#5a6b82]">Покупай и продавай рядом</p>
+            </div>
+          </div>
+
+          <div className="mt-3 flex flex-wrap gap-2">
             <button
               type="button"
-              className="cursor-pointer rounded-lg border-0 bg-white/20 px-3 py-2 text-sm text-white"
+              onClick={() => setShowFavs((v) => !v)}
+              className={`cursor-pointer rounded-full border-0 px-4 py-[10px] text-base ${
+                showFavs ? 'bg-[#ffd9e0] text-[#b3173a]' : 'bg-white text-[#202938]'
+              }`}
+            >
+              {showFavs ? '❤️' : '🤍'} Избранное {favCount}
+            </button>
+            <button
+              type="button"
+              onClick={openForm}
+              className="cursor-pointer rounded-full border-0 bg-brand px-4 py-[10px] text-base text-white hover:brightness-[1.08]"
+            >
+              ＋ Подать
+            </button>
+          </div>
+
+          <label className={lbl}>Поиск по объявлениям</label>
+          <input
+            className={field}
+            placeholder="Синтезатор, велосипед, район..."
+            autoComplete="off"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+
+          <label className={lbl}>Категория</label>
+          <select className={field} value={category} onChange={(e) => selectCategory(e.target.value)}>
+            <option value="Все">Все категории</option>
+            {Object.keys(CATS).map((n) => (
+              <option key={n} value={n}>
+                {n}
+              </option>
+            ))}
+          </select>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className={lbl}>Цена от, ₽</label>
+              <input
+                className={field}
+                type="number"
+                inputMode="numeric"
+                min="0"
+                placeholder="0"
+                value={priceFrom}
+                onChange={(e) => setPriceFrom(e.target.value)}
+              />
+            </div>
+            <div>
+              <label className={lbl}>Цена до, ₽</label>
+              <input
+                className={field}
+                type="number"
+                inputMode="numeric"
+                min="0"
+                placeholder="0"
+                value={priceTo}
+                onChange={(e) => setPriceTo(e.target.value)}
+              />
+            </div>
+          </div>
+
+          <div className="mt-4 flex flex-wrap gap-2">
+            <button type="button" className={chip(category === 'Все')} onClick={() => selectCategory('Все')}>
+              Все категории
+            </button>
+            {Object.keys(CATS).map((n) => (
+              <button key={n} type="button" className={chip(category === n)} onClick={() => selectCategory(n)}>
+                {n}
+              </button>
+            ))}
+          </div>
+
+          {subs.length > 0 && (
+            <div className="mt-3 flex flex-wrap gap-2">
+              {['Все', ...subs].map((s) => (
+                <button key={s} type="button" className={subChip(subcategory === s)} onClick={() => setSubcategory(s)}>
+                  {s}
+                </button>
+              ))}
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={resetFilters}
+            className="mt-4 cursor-pointer rounded-full border-0 bg-white/70 px-4 py-2 text-sm text-[#3b4a5f]"
+          >
+            Сбросить фильтры
+          </button>
+        </section>
+
+        <section className="panel-list mt-4 rounded-[28px] p-4">
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-lg font-bold">
+              {filtered.length} объявлений из {listings.length}
+            </span>
+            <select
+              className="rounded-[12px] border-0 bg-white px-3 py-2 text-sm outline-none"
+              value={sort}
+              onChange={(e) => setSort(e.target.value as Sort)}
+            >
+              <option value="new">Сначала свежие</option>
+              <option value="cheap">Сначала дешёвые</option>
+              <option value="expensive">Сначала дорогие</option>
+            </select>
+          </div>
+
+          <div className="mt-3">
+            <AdSlot index={0} />
+          </div>
+
+          {loadError && <p className="mt-3 text-sm text-[#c0392b]">Ошибка загрузки: {loadError}</p>}
+
+          {loading ? (
+            <p className="py-5 text-[#202938]">Загружаем объявления...</p>
+          ) : filtered.length === 0 ? (
+            <p className="py-5 text-[#202938]">
+              {listings.length === 0
+                ? 'Пока нет объявлений. Разместите первое!'
+                : 'По выбранным фильтрам ничего не найдено.'}
+            </p>
+          ) : (
+            <div className="mt-3 flex flex-col gap-3">
+              {filtered.map((l, i) => (
+                <Fragment key={l.id}>
+                  <ListingCard
+                    listing={l}
+                    isOwn={l.user_id === userId}
+                    unread={unreadByListing[l.id] ?? 0}
+                    isFav={favs.includes(l.id)}
+                    onToggleFav={toggleFav}
+                    onDelete={deleteListing}
+                    onChat={openChat}
+                  />
+                  {(i + 1) % AD_EVERY === 0 && <AdSlot index={Math.floor((i + 1) / AD_EVERY)} />}
+                </Fragment>
+              ))}
+            </div>
+          )}
+        </section>
+
+        <footer className="p-6 text-center text-sm text-[#5a6b82]">
+          <div>Миасс Маркет © 2026</div>
+          <div className="mt-2">
+            <button
+              type="button"
+              className="cursor-pointer border-0 bg-transparent p-0 text-sm text-brand"
               onClick={() => setShowSupport(true)}
             >
               Поддержка
             </button>
-            {user ? (
-              <div className="flex flex-col items-end gap-1 text-sm">
-                <span className="max-w-[40vw] truncate opacity-90">{user.email}</span>
-                <button
-                  type="button"
-                  className="cursor-pointer rounded-lg border-0 bg-white/20 px-[10px] py-[6px] text-sm text-white"
-                  onClick={signOut}
-                >
-                  Выйти
-                </button>
-              </div>
-            ) : (
-              <button
-                type="button"
-                className="cursor-pointer rounded-lg border-0 bg-white/20 px-3 py-2 text-sm text-white"
-                onClick={() => setShowAuth(true)}
-              >
-                Войти
-              </button>
-            )}
+            {' · '}
+            <a href={`mailto:${SUPPORT_EMAIL}`} className="text-brand">
+              {SUPPORT_EMAIL}
+            </a>
           </div>
-        </div>
-        <p className="my-4">Покупай, продавай, находи рядом!</p>
-      </header>
+        </footer>
+      </div>
 
-      <main className="mx-auto my-[25px] max-w-[1000px] p-[15px]">
-        {!isConfigured && (
-          <p className="mb-5 rounded-[9px] bg-[#fff4d6] p-3 text-sm text-[#7a5b00]">
-            Supabase не настроен.
-          </p>
-        )}
-
-        <div className="mb-5 flex gap-[10px] max-[500px]:flex-col">
-          <input
-            className="min-w-0 flex-1 rounded-[9px] border border-[#ddd] p-[13px] text-base outline-none focus:border-[#1769d2]"
-            placeholder="Что вы ищете?"
-            autoComplete="off"
-            value={searchText}
-            onChange={(e) => setSearchText(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') applySearch();
-            }}
-          />
-          <button type="button" className={btnCls} onClick={applySearch}>
-            Найти
-          </button>
-        </div>
-
-        <div className="mb-5 flex flex-wrap items-center gap-[10px]">
-          <span className="text-sm text-[#5a6b82]">Цена, ₽:</span>
-          <input
-            className="w-[120px] rounded-[9px] border border-[#ddd] p-[10px] text-sm outline-none focus:border-[#1769d2]"
-            type="number"
-            placeholder="от"
-            value={minPrice}
-            onChange={(e) => setMinPrice(e.target.value)}
-          />
-          <span className="text-[#8a97a8]">—</span>
-          <input
-            className="w-[120px] rounded-[9px] border border-[#ddd] p-[10px] text-sm outline-none focus:border-[#1769d2]"
-            type="number"
-            placeholder="до"
-            value={maxPrice}
-            onChange={(e) => setMaxPrice(e.target.value)}
-          />
-        </div>
-
-        <div className="mb-3 flex flex-wrap gap-2">
-          <button type="button" className={catBtn(category === 'All')} onClick={() => selectCategory('All')}>
-            Все
-          </button>
-          {Object.entries(CATS).map(([name, c]) => (
-            <button key={name} type="button" className={catBtn(category === name)} onClick={() => selectCategory(name)}>
-              {c.emoji} {name}
-            </button>
-          ))}
-        </div>
-
-        {subs.length > 0 && (
-          <div className="mb-5 flex flex-wrap gap-2">
-            {['All', ...subs].map((s) => (
-              <button key={s} type="button" className={subBtn(subcategory === s)} onClick={() => setSubcategory(s)}>
-                {s === 'All' ? 'Все' : s}
-              </button>
-            ))}
-          </div>
-        )}
-
-        <div className="mb-2 flex flex-wrap items-center gap-[10px]">
-          <button type="button" className={btnCls} onClick={openForm}>
-            ＋ Разместить объявление
-          </button>
-          <button
-            type="button"
-            className="cursor-pointer rounded-[9px] border-0 bg-[#eef2f7] px-3 py-[9px] text-sm text-[#3b4a5f]"
-            onClick={resetFilters}
-          >
-            Сбросить фильтры
-          </button>
-          <span className="text-sm text-[#5a6b82]">
-            Найдено: {filtered.length} из {listings.length}
-          </span>
-        </div>
-
-        <h2 className="my-[19.92px] text-2xl font-bold">Свежие объявления</h2>
-
-        {loadError && <p className="text-sm text-[#c0392b]">Ошибка загрузки: {loadError}</p>}
-
-        {loading ? (
-          <p className="py-5 text-[#8a97a8]">Загружаем объявления...</p>
-        ) : filtered.length === 0 ? (
-          <p className="py-5 text-[#8a97a8]">
-            {listings.length === 0
-              ? 'Пока нет объявлений. Разместите первое!'
-              : 'По выбранным фильтрам ничего не найдено.'}
-          </p>
-        ) : (
-          <div className="mt-[15px] grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-[15px]">
-            {filtered.map((l) => (
-              <Fragment key={l.id}>
-                <ListingCard
-                  listing={l}
-                  isOwn={l.user_id === userId}
-                  unread={unreadByListing[l.id] ?? 0}
-                  onDelete={deleteListing}
-                  onChat={openChat}
-                />
-              </Fragment>
-            ))}
-          </div>
-        )}
-      </main>
-
-      <footer className="p-[25px] text-center text-[#777]">
-        <div>Миасс Маркет © 2026</div>
-        <div className="mt-2 text-sm">
-          <button
-            type="button"
-            className="cursor-pointer border-0 bg-transparent p-0 text-sm text-[#1769d2]"
-            onClick={() => setShowSupport(true)}
-          >
-            Поддержка
-          </button>
-          {' · '}
-          <a href={`mailto:${SUPPORT_EMAIL}`} className="text-[#1769d2]">
-            {SUPPORT_EMAIL}
-          </a>
-        </div>
-      </footer>
-
+      <InstallPrompt user={user} />
       {showAuth && <AuthModal onClose={() => setShowAuth(false)} />}
       {showSupport && <SupportModal user={user} onClose={() => setShowSupport(false)} />}
+      {showInbox && user && (
+        <InboxModal
+          user={user}
+          listings={listings}
+          messages={messages}
+          onOpen={(l, buyerId) => {
+            setShowInbox(false);
+            setChatBuyerId(buyerId);
+            setChatListing(l);
+          }}
+          onClose={() => setShowInbox(false)}
+        />
+      )}
       {showForm && user && (
         <ListingForm
           user={user}
@@ -439,23 +495,13 @@ export default function App() {
           user={user}
           messages={messages}
           onUpsert={upsertMessages}
-          onClose={() => setChatListing(null)}
-        />
-      )}
-      {showInbox && user && (
-        <InboxModal
-          user={user}
-          listings={listings}
-          messages={messages}
-          onOpen={(l) => {
-            setShowInbox(false);
-            setChatListing(l);
+          initialBuyerId={chatBuyerId}
+          onClose={() => {
+            setChatListing(null);
+            setChatBuyerId(null);
           }}
-          onClose={() => setShowInbox(false)}
         />
       )}
-      
-      <InstallPrompt user={user} />
     </>
   );
 }
