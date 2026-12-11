@@ -502,6 +502,15 @@ export default function App() {
           }}
         />
       )}
+
+      {/* Стили для скрытия флага и ссылки на карте */}
+      <style>
+        {`
+          .leaflet-control-attribution {
+            display: none !important;
+          }
+        `}
+      </style>
     </>
   );
 }
