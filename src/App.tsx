@@ -48,6 +48,8 @@ export default function App() {
   const [subcategory, setSubcategory] = useState('All');
   const [searchText, setSearchText] = useState('');
   const [query, setQuery] = useState('');
+  const [minPrice, setMinPrice] = useState('');
+  const [maxPrice, setMaxPrice] = useState('');
 
   const [showAuth, setShowAuth] = useState(false);
   const [showForm, setShowForm] = useState(false);
@@ -159,13 +161,19 @@ export default function App() {
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return listings.filter(
-      (x) =>
-        (category === 'All' || x.category === category) &&
-        (subcategory === 'All' || x.sub === subcategory) &&
-        (x.title.toLowerCase().includes(q) || x.city.toLowerCase().includes(q)),
-    );
-  }, [listings, category, subcategory, query]);
+    const min = minPrice ? Number(minPrice) : 0;
+    const max = maxPrice ? Number(maxPrice) : Infinity;
+
+    return listings.filter((x) => {
+      const price = x.price ?? 0;
+      const matchCategory = category === 'All' || x.category === category;
+      const matchSub = subcategory === 'All' || x.sub === subcategory;
+      const matchQuery = x.title.toLowerCase().includes(q) || x.city.toLowerCase().includes(q);
+      const matchPrice = price >= min && price <= max;
+
+      return matchCategory && matchSub && matchQuery && matchPrice;
+    });
+  }, [listings, category, subcategory, query, minPrice, maxPrice]);
 
   function applySearch() {
     setQuery(searchText);
@@ -181,6 +189,8 @@ export default function App() {
     setSubcategory('All');
     setSearchText('');
     setQuery('');
+    setMinPrice('');
+    setMaxPrice('');
   }
 
   function openForm() {
@@ -307,6 +317,25 @@ export default function App() {
           <button type="button" className={btnCls} onClick={applySearch}>
             Найти
           </button>
+        </div>
+
+        <div className="mb-5 flex flex-wrap items-center gap-[10px]">
+          <span className="text-sm text-[#5a6b82]">Цена, ₽:</span>
+          <input
+            className="w-[120px] rounded-[9px] border border-[#ddd] p-[10px] text-sm outline-none focus:border-[#1769d2]"
+            type="number"
+            placeholder="от"
+            value={minPrice}
+            onChange={(e) => setMinPrice(e.target.value)}
+          />
+          <span className="text-[#8a97a8]">—</span>
+          <input
+            className="w-[120px] rounded-[9px] border border-[#ddd] p-[10px] text-sm outline-none focus:border-[#1769d2]"
+            type="number"
+            placeholder="до"
+            value={maxPrice}
+            onChange={(e) => setMaxPrice(e.target.value)}
+          />
         </div>
 
         <div className="mb-3 flex flex-wrap gap-2">
