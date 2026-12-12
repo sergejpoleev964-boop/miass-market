@@ -141,8 +141,20 @@ export default function App() {
       })
       .subscribe();
 
+    const timer = window.setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
+      supabase
+        .from('messages')
+        .select('*')
+        .order('created_at', { ascending: true })
+        .then(({ data }) => {
+          if (active && data) upsertMessages(data as Message[]);
+        });
+    }, 8000);
+
     return () => {
       active = false;
+      window.clearInterval(timer);
       supabase.removeChannel(channel);
     };
   }, [userId, upsertMessages]);
@@ -418,99 +430,4 @@ export default function App() {
           {loadError && <p className="mt-3 text-sm text-[#c0392b]">Ошибка загрузки: {loadError}</p>}
 
           {loading ? (
-            <p className="py-5 text-[#202938]">Загружаем объявления...</p>
-          ) : filtered.length === 0 ? (
-            <p className="py-5 text-[#202938]">
-              {listings.length === 0
-                ? 'Пока нет объявлений. Разместите первое!'
-                : 'По выбранным фильтрам ничего не найдено.'}
-            </p>
-          ) : (
-            <div className="mt-3 flex flex-col gap-3">
-              {filtered.map((l, i) => (
-                <Fragment key={l.id}>
-                  <ListingCard
-                    listing={l}
-                    isOwn={l.user_id === userId}
-                    unread={unreadByListing[l.id] ?? 0}
-                    isFav={favs.includes(l.id)}
-                    onToggleFav={toggleFav}
-                    onDelete={deleteListing}
-                    onChat={openChat}
-                  />
-                  {(i + 1) % AD_EVERY === 0 && <AdSlot index={Math.floor((i + 1) / AD_EVERY)} />}
-                </Fragment>
-              ))}
-            </div>
-          )}
-        </section>
-
-        <footer className="p-6 text-center text-sm text-[#5a6b82]">
-          <div>Миасс Маркет © 2026</div>
-          <div className="mt-2">
-            <button
-              type="button"
-              className="cursor-pointer border-0 bg-transparent p-0 text-sm text-brand"
-              onClick={() => setShowSupport(true)}
-            >
-              Поддержка
-            </button>
-            {' · '}
-            <a href={`mailto:${SUPPORT_EMAIL}`} className="text-brand">
-              {SUPPORT_EMAIL}
-            </a>
-          </div>
-        </footer>
-      </div>
-
-      <InstallPrompt user={user} />
-      {showAuth && <AuthModal onClose={() => setShowAuth(false)} />}
-      {showSupport && <SupportModal user={user} onClose={() => setShowSupport(false)} />}
-      {showInbox && user && (
-        <InboxModal
-          user={user}
-          listings={listings}
-          messages={messages}
-          onOpen={(l, buyerId) => {
-            setShowInbox(false);
-            setChatBuyerId(buyerId);
-            setChatListing(l);
-          }}
-          onClose={() => setShowInbox(false)}
-        />
-      )}
-      {showForm && user && (
-        <ListingForm
-          user={user}
-          onClose={() => setShowForm(false)}
-          onCreated={(l) => {
-            setListings((prev) => (prev.some((x) => x.id === l.id) ? prev : [l, ...prev]));
-            resetFilters();
-          }}
-        />
-      )}
-      {chatListing && user && (
-        <ChatModal
-          listing={chatListing}
-          user={user}
-          messages={messages}
-          onUpsert={upsertMessages}
-          initialBuyerId={chatBuyerId}
-          onClose={() => {
-            setChatListing(null);
-            setChatBuyerId(null);
-          }}
-        />
-      )}
-
-      {/* Стили для скрытия флага и ссылки на карте */}
-      <style>
-        {`
-          .leaflet-control-attribution {
-            display: none !important;
-          }
-        `}
-      </style>
-    </>
-  );
-}
+            <p className="p
